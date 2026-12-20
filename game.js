@@ -172,7 +172,7 @@ function board(){
  label((level+1)+'/4  '+names[level],71,21,12)
  label((turn+1)+' / '+goal(),176,21,13)
  label(hits+' bons choix',258,21,11,gold)
- label(score+' pts',350,21,12);label('Ⅱ',408,22,17,cream,0,'sans-serif')
+ label(score+' pts',350,21,12);r(403,9,4,14,cream);r(411,9,4,14,cream)
  r(0,243,480,27,ink)
  if(stage==='result'||stage==='close')label(verdict,240,262,15,correct?'#8ee597':'#ff8876')
  else{
