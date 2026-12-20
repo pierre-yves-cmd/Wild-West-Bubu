@@ -137,7 +137,7 @@ function button(s,y){
 function goal(){return 10+level*3}
 let turn,slot,stage,elapsed,verdict,correct
 const spots=[[54,91],[174,80],[291,96],[419,82],[97,192],[213,178],[337,194],[437,184]]
-const limit=()=>[1.65,1.3,1,.75][level]
+const limit=()=>[1.3,1,.75,.45][level]
 const needed=()=>Math.ceil(goal()*.7)
 function next(){
  turn++
@@ -173,8 +173,9 @@ function decide(shot){
  if(shot){flash=performance.now()+70;tone(115,.08)}
  if(correct){hits++;score+=100;tone(740,.16,.08)}
  else tone(155,.35,.08)
- if(shot&&!correct){mode='fatal';time=0;return}
+ deck[turn].shot=shot
  stage='result';elapsed=0
+ if(shot&&!correct){mode='fatal';time=0}
 }
 function advance(dt){
  elapsed+=dt
@@ -182,11 +183,32 @@ function advance(dt){
   if(elapsed>=limit())decide(false)
   return
  }
- const duration=stage==='result'?.55:.24
+ const duration=stage==='result'?impactDuration:.24
  if(elapsed<duration)return
  elapsed=0
  if(stage==='close')next()
  else stage=stage==='open'?'wait':'close'
+}
+const impactDuration=.55
+function impact(t,pose){
+ g.save()
+ g.translate(-3*pose,14)
+ if(t<.14){
+  for(let i=0;i<8;i++){
+   g.rotate(Math.PI/4)
+   r(-1,5+t*55,2,6-t*40,gold)
+  }
+ }
+ oval(0,0,5,4.6,'#a61c35')
+ oval(0,-.4,3.8,3.5,'#210f19')
+ oval(-1,4,1.2,Math.min(4,1+t*7),'#d41f36')
+ if(t<.42){
+  g.globalAlpha=Math.min(1,(.42-t)*8)
+  for(const [vx,vy] of [[-48,-32],[37,-47],[54,-12],[-28,-55]]){
+   oval(vx*t,vy*t+122*t*t,1.5,1.8,'#ce1934')
+  }
+ }
+ g.restore()
 }
 function board(){
  const card=deck[turn]
@@ -199,7 +221,12 @@ function board(){
   g.scale(scale*(active?Math.abs(Math.cos(angle*Math.PI)):1),scale)
   r(-36,-41,72,86,ink);r(-33,-38,66,80,face?cream:wood)
   if(face){
+   const age=mode==='fatal'?time:stage==='close'?impactDuration:elapsed
+   g.save()
+   if(card.shot)g.translate(0,-4*Math.sin(Math.PI*Math.min(1,age/.18)))
    actor(0,0,card.bad?2:1,.94,card.pose,card.style)
+   if(card.shot)impact(age,card.pose)
+   g.restore()
    label(card.bad?'BANDIT':'INNOCENT',0,39,9,card.bad?red:ink)
   }else{
    for(let j=-32;j<42;j+=13)r(-33,j,66,2,light)
@@ -235,6 +262,8 @@ function frame(ms){
  oval(x,210,29,5,'#60273377');actor(x,177+Math.sin(t*3+id)*2,id,s)}
  button('★  JOUER  ★',232)
  label('Tire sur Chinky • Un tir sur Dudu termine la partie • 70 % pour gagner',240,264,10,cream,3,'sans-serif')
+ }else if(mode==='fatal'&&time<impactDuration){
+  board()
  }else if(mode==='play'||mode==='pause'){
  if(mode==='play')advance(dt)
  if(mode==='play'||mode==='pause')board()
@@ -261,6 +290,7 @@ function frame(ms){
 function input(x,y){
  ctx??=new AudioContext();ctx.resume()
  if(x>434&&y<36){sound=!sound;song.muted=!sound;return}
+ if(mode==='fatal'&&time<impactDuration)return
  if(mode==='pause'){mode='play';return}
  if(mode==='play'){
  if(y<34){if(x>383)mode='pause';return}
