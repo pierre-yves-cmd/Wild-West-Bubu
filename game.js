@@ -86,7 +86,7 @@ function actor(x,y,id,s=1,d=0){
  part(0,-28,14,9,hat);r(-14,-27,28,5,accent);part(0,-21,25,4,hat);star(0,-21,12)
  g.restore()
 }
-let mode='menu',level=0,score=0,base=0,hits=0,time=0,last=0,targets=[],sound=true,ctx,flash=0
+let mode='menu',level=0,score=0,base=0,hits=0,time=0,last=0,deck=[],sound=true,ctx,flash=0
 const names=['Grande Rue','Saloon','Cimetière','Montagne'],song=new Audio()
 fetch('Bubu_Dudi_Dam_Dam_10s.mp3',{method:'HEAD'}).then(a=>{if(a.ok&&a.headers.get('content-type')?.includes('audio'))song.src=a.url}).catch(()=>{})
 function tone(f,d=.12,delay=0){
@@ -100,12 +100,85 @@ function button(s,y){
  label(s,240,y+1,15,ink)
 }
 function goal(){return 10+level*3}
-function spawn(i){
- return {x:53+i%4*124,y:90+Math.floor(i/4)*103,id:1+(i+hits)%2,phase:Math.random()*6,delay:0}
+let turn,slot,stage,elapsed,verdict,correct
+const spots=[[54,91],[174,80],[291,96],[419,82],[97,192],[213,178],[337,194],[437,184]]
+const limit=()=>1.65-level*.25
+const needed=()=>Math.ceil(goal()*.7)
+function next(){
+ turn++
+ if(turn===goal()){
+  if(hits>=needed())dance()
+  else{mode='lost';time=0}
+  return
+ }
+ slot=(slot+1+Math.floor(Math.random()*(spots.length-1)))%spots.length
+ elapsed=0;stage='open'
 }
 function start(){
  mode='play';hits=time=0;score=base
- targets=Array.from({length:5+level},(_,i)=>spawn(i))
+ turn=-1;slot=Math.floor(Math.random()*spots.length)
+ deck=Array.from({length:goal()},(_,i)=>({id:1+(i%2),bad:i%4<2}))
+ for(let i=deck.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[deck[i],deck[j]]=[deck[j],deck[i]]
+ }
+ next()
+}
+function decide(shot){
+ if(stage!=='wait'&&!(stage==='open'&&elapsed>=.12))return
+ correct=shot===deck[turn].bad
+ verdict=shot?(correct?'Bandit touché !':'Innocent touché !'):(correct?'Innocent épargné !':'Bandit échappé !')
+ if(shot){flash=performance.now()+70;tone(115,.08)}
+ if(correct){hits++;score+=100;tone(740,.16,.08)}
+ else tone(155,.35,.08)
+ stage='result';elapsed=0
+}
+function advance(dt){
+ elapsed+=dt
+ if(stage==='wait'){
+  if(elapsed>=limit())decide(false)
+  return
+ }
+ const duration=stage==='result'?.55:.24
+ if(elapsed<duration)return
+ elapsed=0
+ if(stage==='close')next()
+ else stage=stage==='open'?'wait':'close'
+}
+function board(){
+ const card=deck[turn]
+ const angle=stage==='open'?elapsed/.24:stage==='close'?1-elapsed/.24:1
+ spots.forEach(([x,y],i)=>{
+  const active=i===slot
+  const face=active&&angle>=.5
+  g.save();g.translate(x,y)
+  const scale=active?.6+.4*Math.sin(angle*Math.PI/2):.6
+  g.scale(scale*(active?Math.abs(Math.cos(angle*Math.PI)):1),scale)
+  r(-36,-41,72,86,ink);r(-33,-38,66,80,face?cream:wood)
+  if(face){
+   actor(0,0,card.id)
+   if(card.bad){
+    oval(0,-8,22,6,'#160f20')
+    for(let i of [-10,10]){oval(i,-8,5,3,'white');oval(i,-8,2,3,ink)}
+   }
+   label(card.bad?'BANDIT':'INNOCENT',0,39,9,card.bad?red:ink)
+  }else{
+   for(let j=-32;j<42;j+=13)r(-33,j,66,2,light)
+   label('?',0,15,37,gold,3)
+  }
+  g.restore()
+ })
+ r(0,0,480,32,ink)
+ label((level+1)+'/4  '+names[level],71,21,12)
+ label((turn+1)+' / '+goal(),176,21,13)
+ label(hits+' bons choix',258,21,11,gold)
+ label(score+' pts',350,21,12);label('Ⅱ',408,22,17,cream,0,'sans-serif')
+ r(0,243,480,27,ink)
+ if(stage==='result'||stage==='close')label(verdict,240,262,15,correct?'#8ee597':'#ff8876')
+ else{
+  label('Masqué ? Espace ou touche l’écran. Sinon, attends.',240,262,12)
+  r(0,240,480*(stage==='wait'?1-elapsed/limit():1),4,gold)
+ }
 }
 function dance(){
  mode='dance';time=0
@@ -122,26 +195,16 @@ function frame(ms){
  for(let [x,id,s] of [[145,1,1],[335,2,1],[240,0,1.27]]){
  oval(x,210,29,5,'#60273377');actor(x,177+Math.sin(t*3+id)*2,id,s)}
  button('★  JOUER  ★',232)
- label('Vise Dudu et Tchinki avant la fin du chrono !',240,264,10,cream,3,'sans-serif')
+ label('Espace si le bandit est masqué • Sinon, attends • 70 % pour gagner',240,264,10,cream,3,'sans-serif')
  }else if(mode==='play'||mode==='pause'){
- if(time>=30){mode='lost';time=0}
- targets.forEach((a,i)=>{
- let p=a.phase+time*(1.6+level*.6)
- a.cx=a.x+Math.sin(p)*21;a.cy=a.y+Math.cos(p*1.3)*18
- if(time<a.delay)return
- oval(a.cx,a.cy+24,19,4,'#30172877');actor(a.cx,a.cy,a.id,.83)
- })
- r(0,0,480,32,ink)
- label((level+1)+'/4  '+names[level],74,21,12)
- label(hits+' / '+goal(),176,21,14,gold)
- label(Math.ceil(30-time)+' s',248,21,14,time>24?'#ff7755':cream)
- label(score+' pts',335,21,13,gold);label('Ⅱ',408,22,17,cream,0,'sans-serif')
+ if(mode==='play')advance(dt)
+ if(mode==='play'||mode==='pause')board()
  if(mode==='pause'){r(0,32,480,238,'#201323aa');button('Reprendre',142)}
  }else{
  let win=mode==='dance'
  r(0,0,480,270,'#24132266')
- label(win?(level===3?'Bravo, shérif !':'Niveau réussi !'):'Temps écoulé',240,50,30,gold,5)
- label(score+' points   ★   '+hits+' / '+goal(),240,77,14,cream,3)
+ label(win?(level===3?'Bravo, shérif !':'Niveau réussi !'):'Objectif manqué',240,50,30,gold,5)
+ label(score+' points   ★   '+hits+' / '+goal()+' bons choix',240,77,14,cream,3)
  if(win){
  if(!song.src&&Math.floor(time*5)!==Math.floor((time-dt)*5)&&time<10)tone([330,392,440,523,440,392,330,294][Math.floor(time*5)%8],.19)
  for(let i=0;i<60;i++)r((i*71+Math.sin(t*3+i)*8)%480,(i*31+time*57)%270,3,5,[gold,cream,red,'#48dfcf'][i%4])
@@ -160,11 +223,7 @@ function input(x,y){
  if(mode==='pause'){mode='play';return}
  if(mode==='play'){
  if(y<34){if(x>383)mode='pause';return}
- let i=targets.findIndex(a=>a.delay<=time&&Math.hypot(a.cx-x,a.cy-y-3)<26)
- if(i<0){tone(85);return}
- hits++;score+=100;flash=performance.now()+70;tone(580);tone(880,.12,.07)
- targets[i]=spawn(i);targets[i].delay=time+.55
- if(hits===goal())dance()
+ decide(true)
  }else if(x>=150&&x<=330&&y>=208&&y<=259){
  if(mode==='dance'){song.pause();level=(level+1)%4;base=level?score:0}
  start();tone(392)
@@ -174,6 +233,14 @@ canvas.onpointerdown=e=>{
  const b=canvas.getBoundingClientRect()
  input((e.clientX-b.left)*480/b.width,(e.clientY-b.top)*270/b.height)
 }
-onkeydown=e=>{if(!e.repeat&&['Enter','Space'].includes(e.code))input(...(mode==='play'?[407,16]:[240,234]))}
+onkeydown=e=>{
+ if(!['Space','Enter','KeyP','Escape'].includes(e.code))return
+ e.preventDefault()
+ if(e.repeat)return
+ if(['KeyP','Escape'].includes(e.code)){
+  if(mode==='play')mode='pause'
+  else if(mode==='pause')mode='play'
+ }else if(mode!=='play'||e.code==='Space')input(240,234)
+}
 document.onvisibilitychange=()=>{if(document.hidden&&mode==='play')mode='pause'}
 document.fonts.load('20px Rye').finally(()=>requestAnimationFrame(frame))
