@@ -69,7 +69,7 @@ function scene(k,t){
  for(let j=0;j<3;j++)for(let i=0;i<12;i++)r(x+3-i*2,y-97+j*20+i*3,2+i*4,4,i<4?cream:'#254451')}
 }
 function actor(x,y,id,s=1,d=0){
- const fur=['#fff2d6','#b66a40','#ffca43'][id],accent=[red,'#20999b','#b1325b'][id]
+ const fur=['#fff2d6','#b66a40','#ffa5bc'][id],accent=[red,'#20999b','#b1325b'][id]
  g.save();g.translate(x,y);g.scale(s,s)
  function part(x,y,a,b,c){oval(x,y,a+1.6,b+1.6,ink);oval(x,y,a,b,c)}
  for(let i of [-1,1]){
@@ -78,17 +78,30 @@ function actor(x,y,id,s=1,d=0){
  part(0,12,13,12,fur);part(0,6,15,6,accent)
  star(0,17,11)
  for(let i of [-1,1])if(id!==2){part(i*16,-19,7,7,fur);oval(i*16,-19,4,4,'#ea9071')}
+ if(id===2)for(const i of [-1,1]){
+  g.beginPath();g.moveTo(i*12,-20);g.lineTo(i*25,-26);g.lineTo(i*21,-10);g.closePath()
+  g.fillStyle=fur;g.fill();g.lineWidth=2;g.strokeStyle=ink;g.stroke()
+  oval(i*20,-19,2,3,'#e75683')
+ }
  part(0,-8,22,17,fur)
  for(let i of [-1,1]){oval(i*10,-8,2.4,3.3,ink);oval(i*10-.6,-9,.8,1,'white');oval(i*15,-3,3,1.8,'#fa907b')}
- if(id===2)part(0,-3,6,3,'#ff7320')
+ if(id===2){
+  oval(0,-10,22,6,'#160f20')
+  for(const i of [-1,1]){
+   oval(i*10,-10,5,3,'white');oval(i*10,-10,2,3,ink)
+  }
+  part(0,0,9,5,'#ff709a')
+  for(const i of [-1,1])oval(i*3.5,0,1.5,2,'#802340')
+ }
  else{oval(0,-3,7,5,cream);oval(0,-5,2.8,1.8,ink);label('ᴗ',0,0,10,ink,0,'sans-serif')}
  let hat=id===0?'#df8533':id===1?'#593043':'#b94137'
  part(0,-28,14,9,hat);r(-14,-27,28,5,accent);part(0,-21,25,4,hat);star(0,-21,12)
  g.restore()
 }
 let mode='menu',level=0,score=0,base=0,hits=0,time=0,last=0,deck=[],sound=true,ctx,flash=0
-const names=['Grande Rue','Saloon','Cimetière','Montagne'],song=new Audio()
-fetch('Bubu_Dudi_Dam_Dam_10s.mp3',{method:'HEAD'}).then(a=>{if(a.ok&&a.headers.get('content-type')?.includes('audio'))song.src=a.url}).catch(()=>{})
+const names=['Grande Rue','Saloon','Cimetière','Montagne']
+const song=new Audio('Bubu_Dudi_Dam_Dam_10s.mp3')
+song.preload='auto'
 function tone(f,d=.12,delay=0){
  if(!sound||!ctx)return
  let o=ctx.createOscillator(),v=ctx.createGain(),t=ctx.currentTime+delay
@@ -117,7 +130,7 @@ function next(){
 function start(){
  mode='play';hits=time=0;score=base
  turn=-1;slot=Math.floor(Math.random()*spots.length)
- deck=Array.from({length:goal()},(_,i)=>({id:1+(i%2),bad:i%4<2}))
+ deck=Array.from({length:goal()},(_,i)=>({bad:i%2===0}))
  for(let i=deck.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1))
   ;[deck[i],deck[j]]=[deck[j],deck[i]]
@@ -156,11 +169,7 @@ function board(){
   g.scale(scale*(active?Math.abs(Math.cos(angle*Math.PI)):1),scale)
   r(-36,-41,72,86,ink);r(-33,-38,66,80,face?cream:wood)
   if(face){
-   actor(0,0,card.id)
-   if(card.bad){
-    oval(0,-8,22,6,'#160f20')
-    for(let i of [-10,10]){oval(i,-8,5,3,'white');oval(i,-8,2,3,ink)}
-   }
+   actor(0,0,card.bad?2:1)
    label(card.bad?'BANDIT':'INNOCENT',0,39,9,card.bad?red:ink)
   }else{
    for(let j=-32;j<42;j+=13)r(-33,j,66,2,light)
@@ -176,13 +185,13 @@ function board(){
  r(0,243,480,27,ink)
  if(stage==='result'||stage==='close')label(verdict,240,262,15,correct?'#8ee597':'#ff8876')
  else{
-  label('Masqué ? Espace ou touche l’écran. Sinon, attends.',240,262,12)
+  label('Chinki ? Espace ou touche l’écran. Dudu ? Attends.',240,262,12)
   r(0,240,480*(stage==='wait'?1-elapsed/limit():1),4,gold)
  }
 }
 function dance(){
  mode='dance';time=0
- if(song.src){song.currentTime=0;song.muted=!sound;song.play().catch(()=>{})}
+ song.currentTime=0;song.muted=!sound;song.play().catch(console.warn)
 }
 function frame(ms){
  let t=ms/1000,dt=Math.min(.1,t-last);last=t
@@ -195,7 +204,7 @@ function frame(ms){
  for(let [x,id,s] of [[145,1,1],[335,2,1],[240,0,1.27]]){
  oval(x,210,29,5,'#60273377');actor(x,177+Math.sin(t*3+id)*2,id,s)}
  button('★  JOUER  ★',232)
- label('Espace si le bandit est masqué • Sinon, attends • 70 % pour gagner',240,264,10,cream,3,'sans-serif')
+ label('Chinki le cochon ? Tire !   •   Dudu l’ourson ? Attends ! • 70 % pour gagner',240,264,10,cream,3,'sans-serif')
  }else if(mode==='play'||mode==='pause'){
  if(mode==='play')advance(dt)
  if(mode==='play'||mode==='pause')board()
@@ -206,10 +215,9 @@ function frame(ms){
  label(win?(level===3?'Bravo, shérif !':'Niveau réussi !'):'Objectif manqué',240,50,30,gold,5)
  label(score+' points   ★   '+hits+' / '+goal()+' bons choix',240,77,14,cream,3)
  if(win){
- if(!song.src&&Math.floor(time*5)!==Math.floor((time-dt)*5)&&time<10)tone([330,392,440,523,440,392,330,294][Math.floor(time*5)%8],.19)
  for(let i=0;i<60;i++)r((i*71+Math.sin(t*3+i)*8)%480,(i*31+time*57)%270,3,5,[gold,cream,red,'#48dfcf'][i%4])
- let d=Math.sin(time*15)
- oval(240,202,44,7,'#24132299');actor(240+20*Math.sin(time*3),148-12*Math.abs(d),0,1.8,d)
+ let d=song.ended?0:Math.sin(song.currentTime*15)
+ oval(240,202,44,7,'#24132299');actor(240+(song.ended?0:20*Math.sin(song.currentTime*3)),148-12*Math.abs(d),0,1.8,d)
  }else actor(240,150,0,1.6)
  button(win?(level===3?'Rejouer':'Niveau suivant'):'Réessayer',239)
  }
