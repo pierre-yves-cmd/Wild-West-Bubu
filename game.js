@@ -27,7 +27,7 @@ function cactus(x,y,h){
  for(let [a,b,w,d] of [[-4,-h,8,h],[-14,-h*.7,6,h*.35],[-13,-h*.45,12,5],[9,-h*.85,6,h*.4],[2,-h*.55,12,5]]){
  r(x+a,y+b,w,d,'#323038');r(x+a,y+b,2,d,'#547351')}
 }
-function scene(k,t){
+function scene(k,t,playing){
  const sky=[['#2189ac','#ffcd70','#f47a42'],['#ed7936','#ffce60','#ff8943'],['#302450','#995080','#fc9365'],['#243976','#a7d6e5','#ffd58a']][k]
  let gradient=g.createLinearGradient(0,0,0,175)
  sky.forEach((c,i)=>gradient.addColorStop(i/2,c));r(0,0,480,200,gradient)
@@ -38,10 +38,11 @@ function scene(k,t){
  if(k===3)h=112-Math.abs(i%160-80)*1.12
  r(i,177-h,4,h+10,k===3?'#576998':'#bd5351')
  if(k===3&&h>84+i%7)r(i,177-h,4,h-83,cream)
- if(k!==3&&i%199<54)r(i,100+Math.floor(i%199/42)*12,4,80,'#af4744')
+ if(k!==3&&i%199<54&&!(playing&&i>175&&i<300))r(i,100+Math.floor(i%199/42)*12,4,80,'#af4744')
  }
  r(0,174,480,96,k===2?'#493048':k===3?'#b3c2d7':'#e99546')
  for(let i=0;i<220;i++)r(i*79%480,175+i*47%96,3+i%19,2,i%3?'#68243530':'#fff9b54a')
+ if(playing&&k!==1)return
  if(!k){
  building(-23,62,143,'SALOON',wood);building(360,69,136,'BANK','#a75232')
  building(126,115,53,'INN',wood);building(302,115,52,'JAIL',wood)
@@ -136,7 +137,7 @@ function button(s,y){
 }
 function goal(){return 10+level*3}
 let turn,slot,stage,elapsed,verdict,correct
-const spots=[[54,91],[174,80],[291,96],[419,82],[97,192],[213,178],[337,194],[437,184]]
+const spotCount=8
 const limit=()=>[1.3,1,.75,.45][level]
 const needed=()=>Math.ceil(goal()*.7)
 function next(){
@@ -146,12 +147,12 @@ function next(){
   else{mode='lost';time=0}
   return
  }
- slot=(slot+1+Math.floor(Math.random()*(spots.length-1)))%spots.length
+ slot=(slot+1+Math.floor(Math.random()*(spotCount-1)))%spotCount
  elapsed=0;stage='open'
 }
 function start(){
  mode='play';hits=time=0;score=base
- turn=-1;slot=Math.floor(Math.random()*spots.length)
+ turn=-1;slot=Math.floor(Math.random()*spotCount)
  deck=Array.from({length:goal()},(_,i)=>({bad:i%2===0}))
  for(let i=deck.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1))
@@ -211,29 +212,7 @@ function impact(t,pose){
  g.restore()
 }
 function board(){
- const card=deck[turn]
- const angle=stage==='open'?elapsed/.24:stage==='close'?1-elapsed/.24:1
- spots.forEach(([x,y],i)=>{
-  const active=i===slot
-  const face=active&&angle>=.5
-  g.save();g.translate(x,y)
-  const scale=active?.6+.4*Math.sin(angle*Math.PI/2):.6
-  g.scale(scale*(active?Math.abs(Math.cos(angle*Math.PI)):1),scale)
-  r(-36,-41,72,86,ink);r(-33,-38,66,80,face?cream:wood)
-  if(face){
-   const age=mode==='fatal'?time:stage==='close'?impactDuration:elapsed
-   g.save()
-   if(card.shot)g.translate(0,-4*Math.sin(Math.PI*Math.min(1,age/.18)))
-   actor(0,0,card.bad?2:1,.94,card.pose,card.style)
-   if(card.shot)impact(age,card.pose)
-   g.restore()
-   label(card.bad?'BANDIT':'INNOCENT',0,39,9,card.bad?red:ink)
-  }else{
-   for(let j=-32;j<42;j+=13)r(-33,j,66,2,light)
-   label('?',0,15,37,gold,3)
-  }
-  g.restore()
- })
+ locations[level]()
  r(0,0,480,32,ink)
  label((level+1)+'/4  '+names[level],71,21,12)
  label((turn+1)+' / '+goal(),176,21,13)
@@ -253,7 +232,7 @@ function dance(){
 function frame(ms){
  let t=ms/1000,dt=Math.min(.1,t-last);last=t
  if(mode!=='pause')time+=dt
- scene(level,t)
+ scene(level,t,mode==='play'||mode==='pause'||(mode==='fatal'&&time<impactDuration))
  if(mode==='menu'){
  label('WILD WEST',240,59,39,'#9b3429',8);label('WILD WEST',240,55,39,cream,4)
  label('BUBU',240,124,72,red,10);label('BUBU',240,118,72,gold,5)
